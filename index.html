@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HYPERSPHERE PORTAL v2 - Cockpit Control Panel</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(to bottom, #1a1a1a, #000);
+            color: #00ff00;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            grid-template-columns: 250px 1fr 250px;
+            grid-template-rows: auto 1fr auto;
+            height: 100vh;
+            gap: 10px;
+        }
+        header {
+            grid-column: 1 / 4;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-bottom: 2px solid #00ff00;
+        }
+        .left-controls {
+            grid-column: 1;
+            grid-row: 2;
+            background: rgba(50, 50, 50, 0.8);
+            padding: 15px;
+            border-right: 2px solid #00ff00;
+            overflow-y: auto;
+        }
+        .right-controls {
+            grid-column: 3;
+            grid-row: 2;
+            background: rgba(50, 50, 50, 0.8);
+            padding: 15px;
+            border-left: 2px solid #00ff00;
+            overflow-y: auto;
+        }
+        .visualization {
+            grid-column: 2;
+            grid-row: 2;
+            position: relative;
+            background: #000;
+            border: 2px solid #00ff00;
+            overflow: hidden;
+        }
+        .info-sections {
+            grid-column: 1 / 4;
+            grid-row: 3;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-top: 2px solid #00ff00;
+        }
+        .panel {
+            background: linear-gradient(to bottom, #333, #222);
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            padding: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 0 10px #00ff00;
+        }
+        .panel h2 {
+            font-size: 14px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 5px;
+        }
+        .panel label {
+            display: block;
+            margin: 5px 0;
+            font-size: 12px;
+        }
+        .panel input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            background: #000;
+            height: 5px;
+            border-radius: 5px;
+            outline: none;
+        }
+        .panel input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            background: #00ff00;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .toggle-btn {
+            background: #222;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px;
+            margin: 5px 0;
+            cursor: pointer;
+            border-radius: 3px;
+            width: 100%;
+            text-align: center;
+            font-family: inherit;
+            text-transform: uppercase;
+            font-size: 12px;
+        }
+        .toggle-btn.active {
+            background: #00ff00;
+            color: #000;
+        }
+        .toggle-btn:hover {
+            box-shadow: 0 0 5px #00ff00;
+        }
+        #wormhole {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, #00ff00, #000);
+            border-radius: 50%;
+            animation: pulse 2s infinite ease-in-out;
+            box-shadow: 0 0 50px #00ff00;
+            cursor: pointer;
+            z-index: 5;
+        }
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+        }
+        #manifold-canvas {
+            width: 100%;
+            height: 100%;
+        }
+        .entity {
+            position: absolute;
+            display: none;
+            z-index: 3;
+        }
+        .ufo { width: 20px; height: 10px; background: #00ff00; border-radius: 50%; animation: fly 5s infinite linear; }
+        .orb { width: 15px; height: 15px; background: #00ffff; border-radius: 50%; animation: orbit 3s infinite linear; }
+        .meteor { width: 5px; height: 5px; background: #ffff00; animation: shoot 2s infinite linear; }
+        .celestial { position: absolute; width: 30px; height: 30px; background: #ffd700; border-radius: 50%; z-index: 2; box-shadow: 0 0 10px #ffd700; }
+        @keyframes fly { 0% { left: 0; top: 0; } 100% { left: 100%; top: 100%; } }
+        @keyframes orbit { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes shoot { 0% { top: -10%; left: 50%; } 100% { top: 110%; left: 50%; } }
+        .info-panel {
+            background: linear-gradient(to bottom, #333, #222);
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 5px;
+            width: 280px;
+            font-size: 12px;
+            box-shadow: 0 0 10px #00ff00;
+        }
+        .crop-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 4;
+            pointer-events: none;
+            opacity: 0.35;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>HYPERSPHERE PORTAL v2</h1>
+        <p>Pulsating Wormhole · Crop Circle Navigation Console · 6×6×6 Lattice</p>
+        <p>GPT-5 Engine — realtime manifold synthesis</p>
+    </header>
+
+    <div class="left-controls">
+        <div class="panel">
+            <h2>Pulse & Shape Controls</h2>
+            <label>Speed <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1"> <span id="speed-val">1.00x</span></label>
+            <label>Amplitude <input type="range" id="amplitude" min="0" max="0.5" step="0.01" value="0.15"> <span id="amplitude-val">0.15</span></label>
+            <label>Major Radius (R) <input type="range" id="major-radius" min="1" max="5" step="0.1" value="3"> <span id="major-radius-val">3.0</span></label>
+            <label>Minor Radius Scale <input type="range" id="minor-radius-scale" min="0.5" max="2" step="0.1" value="1"> <span id="minor-radius-scale-val">1.00</span></label>
+            <label>Phase <input type="range" id="phase" min="0" max="360" step="1" value="0"> <span id="phase-val">0°</span></label>
+            <button class="toggle-btn" onclick="resetView()">Reset View</button>
+            <button class="toggle-btn" onclick="exportPNG()">Export PNG</button>
+        </div>
+
+        <div class="panel">
+            <h2>Higher-Dimensional ψ Gauges</h2>
+            <label>ψ1 <input type="range" class="psi" min="0" max="360" step="1" value="0"></label>
+            <label>ψ2 <input type="range" class="psi" min="0" max="360" step="1" value="0"></label>
+            <label>ψ3 <input type="range" class="psi" min="0" max="360" step="1" value="0"></label>
+            <label>ψ4 <input type="range" class="psi" min="0" max="360" step="1" value="0"></label>
+            <label>ψ5 <input type="range" class="psi" min="0" max="360" step="1" value="0"></label>
+            <label>ψ6 <input type="range" class="psi" min="0" max="360" step="1" value="0"></label>
+            <button class="toggle-btn" id="auto-rotate-psi" onclick="toggleAutoRotatePsi()">Auto-Rotate ψ</button>
+            <button class="toggle-btn" onclick="resetPsi()">Reset ψ</button>
+        </div>
+    </div>
+
+    <div class="visualization">
+        <canvas id="manifold-canvas"></canvas>
+        <div id="wormhole" onclick="quantumJump()"></div>
+        <div id="crop-overlay" class="crop-overlay"></div>
+        <!-- Entities and celestials will be dynamically added -->
+    </div>
+
+    <div class="right-controls">
+        <div class="panel">
+            <h2>Modes & Overlays Switches</h2>
+            <input type="checkbox" id="raw-points"><label for="raw-points">Raw Points</label>
+            <input type="checkbox" id="constructed-geometry"><label for="constructed-geometry">Constructed Geometry</label>
+            <input type="checkbox" id="crop-overlay"><label for="crop-overlay">Crop Overlay</label>
+            <input type="checkbox" id="lattice"><label for="lattice">6×6×6 Lattice</label>
+            <input type="checkbox" id="labels"><label for="labels">Labels</label>
+            <input type="checkbox" id="points"><label for="points">Points</label>
+            <input type="file" id="nav-csv" accept=".csv"><label for="nav-csv">Upload navigation CSV</label>
+            <input type="file" id="overlay-img" accept="image/*"><label for="overlay-img">Upload overlay image</label>
+            <label>Opacity <input type="range" id="overlay-opacity" min="0" max="1" step="0.01" value="0.35"> <span id="opacity-val">0.35</span></label>
+        </div>
+
+        <div class="panel">
+            <h2>Crop Geometry & Curve Controls</h2>
+            <input type="radio" id="use-csv" name="source" value="csv" checked><label for="use-csv">Use CSV (default)</label>
+            <input type="radio" id="use-preset" name="source" value="preset"><label for="use-preset">Use Crop Preset</label>
+            <input type="radio" id="use-engineered" name="source" value="engineered"><label for="use-engineered">Use Engineered Curve</label>
+            <button class="toggle-btn" onclick="applyGeometry()">Apply</button>
+            <select id="preset">
+                <option value="Circle">Circle</option>
+                <option value="Flower ×6">Flower ×6</option>
+                <option value="Tri-Spiral">Tri-Spiral</option>
+                <option value="Vesica">Vesica</option>
+            </select>
+            <label>λ scale <input type="range" id="lambda" min="0.5" max="5" step="0.1" value="1"> <span id="lambda-val">1.00</span></label>
+            <label>β time‑warp <input type="range" id="beta" min="0.5" max="5" step="0.1" value="0.5"> <span id="beta-val">0.50</span></label>
+            <p>Tip: presets/engineered overwrite the in‑memory points without touching your CSV upload.</p>
+        </div>
+
+        <div class="panel">
+            <h2>Entity Activation</h2>
+            <button class="toggle-btn" id="ufo-toggle" onclick="toggleEntity('ufo')">Activate UFO Swarm</button>
+            <button class="toggle-btn" id="orbs-toggle" onclick="toggleEntity('orbs')">Activate Orbs</button>
+            <button class="toggle-btn" id="meteors-toggle" onclick="toggleEntity('meteors')">Activate Meteors</button>
+        </div>
+    </div>
+
+    <div class="info-sections">
+        <div class="info-panel">
+            <h2>Detected Geometry</h2>
+            <p id="detected-geometry">Loading...</p>
+        </div>
+        <div class="info-panel">
+            <h2>Why This Pattern</h2>
+            <p>invariant Radial spokes map to θ sectors; first coherent edge crossing per sector yields normalized r_norm.</p>
+            <p>harmonics Extra dimensions are phase harmonics: ψ_k = (k+1)·θ·0.33333333326 mod 2π.</p>
+            <p>manifold A toroidal embedding preserves angular order while showing minor-radius modulation from the stacked pattern.</p>
+        </div>
+        <div class="info-panel">
+            <h2>Function</h2>
+            <p>navigation Coordinates act as waypoints in a higher-dimensional reference frame.</p>
+            <p>alignment Constructed geometry reveals resonance windows (activation phases) during pulsation.</p>
+            <p>translation Overlay aligns glyph with manifold for calibration and cross-check.</p>
+        </div>
+    </div>
+
+    <script>
+        // The script remains the same as in the previous version
+        const canvas = document.getElementById('manifold-canvas');
+        const ctx = canvas.getContext('2d');
+        let speed = 1, amplitude = 0.15, majorR = 3, minorScale = 1, phase = 0;
+        let lambda = 1, beta = 0.5;
+        let psi = Array(6).fill(0);
+        let autoRotatePsi = false;
+        let points = []; // For raw points, lattice, etc.
+        let celestialBodies = [];
+        let entities = { ufo: [], orbs: [], meteors: [] };
+        let animationFrame;
+        let time = 0;
+        let overlayImg = null;
+
+        // Resize canvas
+        function resizeCanvas() {
+            canvas.width = document.querySelector('.visualization').clientWidth;
+            canvas.height = document.querySelector('.visualization').clientHeight;
+            drawManifold();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Update sliders
+        document.getElementById('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); document.getElementById('speed-val').innerText = speed.toFixed(2) + 'x'; });
+        document.getElementById('amplitude').addEventListener('input', e => { amplitude = parseFloat(e.target.value); document.getElementById('amplitude-val').innerText = amplitude.toFixed(2); });
+        document.getElementById('major-radius').addEventListener('input', e => { majorR = parseFloat(e.target.value); document.getElementById('major-radius-val').innerText = majorR.toFixed(1); drawManifold(); });
+        document.getElementById('minor-radius-scale').addEventListener('input', e => { minorScale = parseFloat(e.target.value); document.getElementById('minor-radius-scale-val').innerText = minorScale.toFixed(2); drawManifold(); });
+        document.getElementById('phase').addEventListener('input', e => { phase = parseFloat(e.target.value); document.getElementById('phase-val').innerText = phase + '°'; drawManifold(); });
+        document.getElementById('lambda').addEventListener('input', e => { lambda = parseFloat(e.target.value); document.getElementById('lambda-val').innerText = lambda.toFixed(2); drawManifold(); });
+        document.getElementById('beta').addEventListener('input', e => { beta = parseFloat(e.target.value); document.getElementById('beta-val').innerText = beta.toFixed(2); document.getElementById('wormhole').style.animationDuration = `${2 / beta}s`; });
+        document.getElementById('overlay-opacity').addEventListener('input', e => { document.getElementById('opacity-val').innerText = e.target.value; document.getElementById('crop-overlay').style.opacity = e.target.value; });
+
+        document.querySelectorAll('.psi').forEach((slider, i) => {
+            slider.addEventListener('input', e => { psi[i] = parseFloat(e.target.value); drawManifold(); });
+        });
+
+        // Toggle auto-rotate psi
+        function toggleAutoRotatePsi() {
+            const btn = document.getElementById('auto-rotate-psi');
+            btn.classList.toggle('active');
+            autoRotatePsi = btn.classList.contains('active');
+        }
+
+        // Reset psi
+        function resetPsi() {
+            psi.fill(0);
+            document.querySelectorAll('.psi').forEach(slider => slider.value = 0);
+            drawManifold();
+        }
+
+        // Upload CSV
+        document.getElementById('nav-csv').addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = event => {
+                    points = event.target.result.split('\n').map(line => line.split(',').map(Number));
+                    drawManifold();
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // Upload overlay image
+        document.getElementById('overlay-img').addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = event => {
+                    overlayImg = event.target.result;
+                    document.getElementById('crop-overlay').style.backgroundImage = `url(${overlayImg})`;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Apply geometry
+        function applyGeometry() {
+            const source = document.querySelector('input[name="source"]:checked').value;
+            if (source === 'preset') {
+                const preset = document.getElementById('preset').value;
+                drawPreset(preset);
+            } else if (source === 'engineered') {
+                generateCurve();
+            } else {
+                // Use CSV points
+                drawManifold();
+            }
+        }
+
+        // Draw presets (integrated into manifold)
+        function drawPreset(preset) {
+            // Clear and draw preset on canvas, scaled by lambda
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const r = 100 * lambda;
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 2;
+
+            if (preset === 'Circle') {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, r, 0, 2 * Math.PI);
+                ctx.stroke();
+            } else if (preset === 'Vesica') {
+                ctx.beginPath();
+                ctx.arc(centerX - r / 2, centerY, r, 0, 2 * Math.PI);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(centerX + r / 2, centerY, r, 0, 2 * Math.PI);
+                ctx.stroke();
+            } else if (preset === 'Flower ×6') {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, r, 0, 2 * Math.PI);
+                ctx.stroke();
+                for (let i = 0; i < 6; i++) {
+                    const angle = i * (Math.PI / 3);
+                    ctx.beginPath();
+                    ctx.arc(centerX + r * Math.cos(angle), centerY + r * Math.sin(angle), r, 0, 2 * Math.PI);
+                    ctx.stroke();
+                }
+            } else if (preset === 'Tri-Spiral') {
+                for (let arm = 0; arm < 3; arm++) {
+                    const startAngle = arm * (2 * Math.PI / 3);
+                    for (let i = 1; i <= 10; i++) {
+                        const radius = i * 10 * lambda;
+                        ctx.beginPath();
+                        ctx.arc(centerX, centerY, radius, startAngle, startAngle + Math.PI);
+                        ctx.stroke();
+                    }
+                }
+            }
+            // Animate formation
+            // For simplicity, just draw; could add step-by-step animation
+        }
+
+        // Generate engineered curve
+        function generateCurve() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.beginPath();
+            ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+            for (let i = 0; i < 3; i++) {
+                ctx.bezierCurveTo(
+                    Math.random() * canvas.width, Math.random() * canvas.height,
+                    Math.random() * canvas.width, Math.random() * canvas.height,
+                    Math.random() * canvas.width, Math.random() * canvas.height
+                );
+            }
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 2 * lambda;
+            ctx.stroke();
+        }
+
+        // Draw manifold (toroidal hypersphere projection)
+        function drawManifold() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const scale = Math.min(canvas.width, canvas.height) / 10;
+            const R = majorR * scale;
+            const r = minorScale * scale * (1 + amplitude * Math.sin(time * speed + phase * Math.PI / 180));
+
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 1;
+
+            for (let theta = 0; theta < 2 * Math.PI; theta += Math.PI / 180) {
+                for (let phi = 0; phi < 2 * Math.PI; phi += Math.PI / 90) {
+                    // Torus equation with psi modulations
+                    let x = (R + r * Math.cos(phi + psi[0] * Math.PI / 180)) * Math.cos(theta + psi[1] * Math.PI / 180);
+                    let y = (R + r * Math.cos(phi + psi[2] * Math.PI / 180)) * Math.sin(theta + psi[3] * Math.PI / 180);
+                    let z = r * Math.sin(phi + psi[4] * Math.PI / 180); // Project 3D to 2D
+                    // Simple projection
+                    const projScale = 1 / (1 + z / (2 * R));
+                    x *= projScale;
+                    y *= projScale;
+                    ctx.fillStyle = `hsl(${ (theta * 180 / Math.PI) % 360 }, 100%, 50%)`;
+                    ctx.fillRect(centerX + x, centerY + y, 1, 1);
+                }
+            }
+
+            // Draw lattice if checked
+            if (document.getElementById('lattice').checked) {
+                ctx.strokeStyle = '#00ff00';
+                for (let i = 0; i < 6; i++) {
+                    for (let j = 0; j < 6; j++) {
+                        for (let k = 0; k < 6; k++) {
+                            // Project 6x6x6 to 2D somehow, simplified
+                            const lx = (i / 5 - 0.5) * canvas.width * 0.8;
+                            const ly = (j / 5 - 0.5) * canvas.height * 0.8;
+                            ctx.beginPath();
+                            ctx.arc(centerX + lx, centerY + ly, 2, 0, 2 * Math.PI);
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+
+            // Draw points if checked
+            if (document.getElementById('points').checked && points.length) {
+                points.forEach(p => {
+                    ctx.fillStyle = '#ffff00';
+                    ctx.fillRect(centerX + p[0] * scale, centerY + p[1] * scale, 2, 2);
+                });
+            }
+
+            // Labels if checked
+            if (document.getElementById('labels').checked) {
+                ctx.fillStyle = '#00ff00';
+                ctx.font = '12px Courier New';
+                ctx.fillText('Hypersphere Manifold', centerX, 20);
+            }
+
+            // Constructed geometry if checked
+            if (document.getElementById('constructed-geometry').checked) {
+                // Draw some geometry lines
+                ctx.strokeStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.moveTo(centerX - R, centerY);
+                ctx.lineTo(centerX + R, centerY);
+                ctx.stroke();
+            }
+
+            // Crop overlay handled by div
+
+            // Update detected geometry
+            document.getElementById('detected-geometry').innerText = `Toroidal with R=${majorR}, r-scale=${minorScale}, ψ-modulated.`;
+        }
+
+        // Toggle entity swarms
+        function toggleEntity(type) {
+            const btn = document.getElementById(`${type}-toggle`);
+            btn.classList.toggle('active');
+            const active = btn.classList.contains('active');
+            if (active) {
+                // Create swarm
+                for (let i = 0; i < 10; i++) { // Swarm of 10
+                    const entity = document.createElement('div');
+                    entity.classList.add('entity', type);
+                    entity.style.top = `${Math.random() * 100}%`;
+                    entity.style.left = `${Math.random() * 100}%`;
+                    entity.style.animationDelay = `${Math.random() * 5}s`;
+                    document.querySelector('.visualization').appendChild(entity);
+                    entities[type].push(entity);
+                }
+            } else {
+                entities[type].forEach(e => e.remove());
+                entities[type] = [];
+            }
+        }
+
+        // Add celestial bodies for slingshot
+        function addCelestials() {
+            for (let i = 0; i < 5; i++) {
+                const cel = document.createElement('div');
+                cel.classList.add('celestial');
+                cel.style.top = `${Math.random() * 80 + 10}%`;
+                cel.style.left = `${Math.random() * 80 + 10}%`;
+                document.querySelector('.visualization').appendChild(cel);
+                celestialBodies.push(cel);
+            }
+        }
+        addCelestials();
+
+        // Quantum jump on wormhole click
+        function quantumJump() {
+            alert('Quantum plane jump! Altering trajectory...');
+            // Randomize psi for jump
+            psi = psi.map(() => Math.random() * 360);
+            document.querySelectorAll('.psi').forEach((s, i) => s.value = psi[i]);
+            // Alter entity trajectories near celestials (simulated by changing animation)
+            Object.values(entities).flat().forEach(e => {
+                e.style.animation = `fly ${Math.random() * 5 + 2}s infinite linear`; // Random speed alter
+            });
+            drawManifold();
+        }
+
+        // Reset view
+        function resetView() {
+            speed = 1; amplitude = 0.15; majorR = 3; minorScale = 1; phase = 0;
+            document.getElementById('speed').value = 1; document.getElementById('speed-val').innerText = '1.00x';
+            document.getElementById('amplitude').value = 0.15; document.getElementById('amplitude-val').innerText = '0.15';
+            document.getElementById('major-radius').value = 3; document.getElementById('major-radius-val').innerText = '3.0';
+            document.getElementById('minor-radius-scale').value = 1; document.getElementById('minor-radius-scale-val').innerText = '1.00';
+            document.getElementById('phase').value = 0; document.getElementById('phase-val').innerText = '0°';
+            drawManifold();
+        }
+
+        // Export PNG
+        function exportPNG() {
+            const link = document.createElement('a');
+            link.download = 'hypersphere-portal.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        // Animation loop
+        function animate() {
+            time += 0.01 * beta;
+            if (autoRotatePsi) {
+                psi = psi.map((p, i) => (p + (i + 1) * 0.5 * speed) % 360);
+                document.querySelectorAll('.psi').forEach((s, i) => s.value = psi[i]);
+            }
+            drawManifold();
+            // Simulate slingshot: entities near celestials speed up
+            Object.values(entities).flat().forEach(e => {
+                const eRect = e.getBoundingClientRect();
+                celestialBodies.forEach(c => {
+                    const cRect = c.getBoundingClientRect();
+                    const dx = eRect.left - cRect.left;
+                    const dy = eRect.top - cRect.top;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 50) {
+                        e.style.animationDuration = `${parseFloat(e.style.animationDuration || '5s') / 1.5}s`; // Speed boost
+                    }
+                });
+            });
+            animationFrame = requestAnimationFrame(animate);
+        }
+        animate();
+
+        // Checkbox changes
+        ['raw-points', 'constructed-geometry', 'crop-overlay', 'lattice', 'labels', 'points'].forEach(id => {
+            document.getElementById(id).addEventListener('change', drawManifold);
+        });
+        document.getElementById('crop-overlay').addEventListener('change', () => {
+            document.getElementById('crop-overlay').style.display = document.getElementById('crop-overlay').checked ? 'block' : 'none';
+        });
+    </script>
+</body>
+</html>
